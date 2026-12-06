@@ -1,0 +1,14 @@
+# Arquivos de ambiente e credenciais locais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+# Dependências e artefatos locais
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
+*.zip
