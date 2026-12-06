@@ -1,0 +1,91 @@
+name: Importar imagens originais
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/importar-assets.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validar imagens contra o pacote original
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, urllib.request, concurrent.futures
+          manifest = """marca-2643662a5cae.png d6da63b09b5cf98a579584cf93f0a2625b838a08
+          produto-10.webp afa69aa540c93308bd986b388f31cf15c6a74d69
+          produto-11.webp b1897e5b5ef7e52f4bd7c6ca2f25531676ea4ea5
+          produto-12.webp 35360f9813df82b886c39146f57d5837ee4832da
+          produto-14.webp 133c88a79b0c7d3d48c3df1161cd233d53a5faa5
+          produto-15.webp 6e90e11d4dcd96ee337a153ad297ed687f3f729c
+          produto-16.webp 86f15f88869b562a1ba279dc5404d1e30b7125d4
+          produto-17.webp a1846568b33e567acb8dfdd781f9037aa4165d7f
+          produto-19.webp 3f46f8cf9ace8cf0da3e62ae46359dd4e98e5703
+          produto-20.webp 4eb3430478760b37295c13b947fffc9fcb9f9c76
+          produto-21.webp ebc01ca02da02b3c72cdeeda27928142ddeedb7a
+          produto-22.webp c2390327deae33b48a873778fae649c9860f8647
+          produto-24.webp 62b8f112de5a2a839061682da7850d843386cee4
+          produto-25.webp 8f4f2937617510f5e79cdcf9a416448974ecb466
+          produto-26.webp ffed2bb00d6ead6f23d8ff308af883782a49ba3a
+          produto-27.webp dd8891e4a9a5fa1dac771cac462fba15324e29c8
+          produto-28.webp bde4528cc46ffe68f7892cd758c7ea1f8a32c1b8
+          produto-29.webp 955885bf1be0a0a394ca90d319cfb6f62ba076df
+          produto-3.webp 4a96a704b4ca226fb157b66751c93b98a1c8cd59
+          produto-30.webp d3c53c704f1cbbb2026ba4718a07df4c1812f691
+          produto-32.webp 2d3253af97cbcff51613b0bca10e4816fb7e2205
+          produto-33.webp f6ca10b9d35156724566c22181e36c36a911aa8b
+          produto-35.webp 1cda3886f8285a577a04c18f3dd068af3ebdafd4
+          produto-36.webp 0167798f168c2348c4c33dbf6002d609f88c5fc7
+          produto-37.webp e4537a27fa1080126a3bf24e15267ab7ea50eb5f
+          produto-38.webp b5fb2b3cfd5be495d3f1960297b1ec6c1bf946da
+          produto-39.webp ce67cf547157756396d5c75621ad6388e16de3d2
+          produto-4.webp 340b1f4c7c6bd39e3b8540d44c9d8c7706e1f409
+          produto-40.webp 7f26ff4e8db42988cc01fd05f76e149a06c257e1
+          produto-41.webp 579a69e03c9eb7cecb059df00e8447207ad3b829
+          produto-43.webp 9180d44c55ce67ecb56a46e2bd1123b0d67bb739
+          produto-44.webp 10c082147e818fde3c4ab91a5147d7ec4ce2f2a4
+          produto-45.webp 89f237ee45bc9f11002e74dbb09138f50e66fd93
+          produto-46.webp 692a278585d9c8d6bdb64bad98b0c9c30e9d7daf
+          produto-47.webp cb952129cd043811a88f907111ae06f74e4a0a4b
+          produto-49.webp 19fa10c29222137d2bb449f388724253f3aa21ef
+          produto-50.webp 4cb4a752f02de95b38cae2c34275f4cfad028700
+          produto-51.webp 491b13f1aa9ebe43d95d8684685cb871c03a54f2
+          produto-6.webp aad9874b3bbeeb78f27c1196abac108e9b92dce4
+          produto-7.webp cfe453a40db0bd22c7dba31b00497f3754642ee3
+          produto-8.webp f1b5e7b4567202e6f1330f591c9db8f5cb3fa5c6
+          produto-9.webp 5548bfb593443bf195510317c81ff662b08f9145
+          sem-foto.svg 92c4b314c86a6761b96f1f7b3e20ed57f8b1cc9f"""
+          def get(pair):
+              name, sha = pair
+              for host in ['glamoramakes.pages.dev','admin.glamoramakes.pages.dev']:
+                  try:
+                      request=urllib.request.Request('https://'+host+'/assets/'+name, headers={'User-Agent':'Mozilla/5.0','Accept':'image/*,*/*;q=0.8'})
+                      with urllib.request.urlopen(request,timeout=10) as response:
+                          b=response.read(1000000)
+                      if hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()==sha:
+                          return name,b
+                      print(name,host,'hash diferente')
+                  except Exception as e:
+                      print(name,host,str(e))
+              return name,None
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+              files=dict(ex.map(get,[line.split() for line in manifest.splitlines()]))
+          missing=[n for n,b in files.items() if b is None]
+          print('Validados:',len(files)-len(missing),'de',len(files))
+          if missing:
+              raise SystemExit('Importação interrompida: '+', '.join(missing))
+          for name,b in files.items():
+              path=pathlib.Path('assets')/name
+              path.parent.mkdir(exist_ok=True)
+              path.write_bytes(b)
+          PY
+          git add assets/
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'feat: adiciona imagens originais do catálogo'
+          git push origin HEAD:main
