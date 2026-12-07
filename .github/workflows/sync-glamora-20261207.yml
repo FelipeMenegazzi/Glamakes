@@ -89,7 +89,7 @@ jobs:
           if sha(b) != expected:
               # Cloudflare Web Analytics can append a beacon script at delivery time.
               pattern = rb'<script\b[^>]*\bsrc=["\x27]https://static\.cloudflareinsights\.com/beacon\.min\.js[^"\x27]*["\x27][^>]*>\s*</script>'
-              variants = [b]
+              variants = [b,re.sub(rb'<!-- Cloudflare Pages Analytics -->\s*'+pattern+rb'\s*<!-- Cloudflare Pages Analytics -->',b'',b,flags=re.I)]
               for match in re.finditer(pattern,b,re.I):
                   variants.extend([b[:match.start()]+b[match.end():],b[:match.start()].rstrip(b'\n')+b[match.end():],b[:match.start()]+b[match.end():].lstrip(b'\n')])
               for v in variants:
@@ -103,8 +103,6 @@ jobs:
               echo "Hash divergente: $path ($actual)"
               if [[ "$path" == *.html ]]; then
                 wc -c /tmp/glamora-download
-                tail -c 2000 /tmp/glamora-download
-                echo
               fi
               failed=1
               continue
@@ -117,6 +115,7 @@ jobs:
           for file in admin.js admin-stats.js analytics.js catalog-api.js commerce-tracking.js config.js; do node --check "$file"; done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/sync-glamora-20261207.yml
           git commit -m "Atualiza painel, categorias, galeria e estatísticas da Glamora Makes"
           git push origin HEAD:main
           echo "55 arquivos conferidos com o ZIP final."
