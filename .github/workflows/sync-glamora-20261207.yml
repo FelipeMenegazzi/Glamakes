@@ -77,6 +77,26 @@ jobs:
             if [ "$path" = "index.html" ]; then route=""; fi
             if [ "$path" = "admin.html" ]; then route="admin"; fi
             curl --fail --silent --show-error --location --max-time 30 "https://glamoramakes.pages.dev/$route?sync=20261207-final" -o /tmp/glamora-download
+            if [[ "$path" == *.html ]]; then
+              python - "$expected" <<'PY'
+          import re, hashlib, sys
+          from pathlib import Path
+          p = Path('/tmp/glamora-download')
+          b = p.read_bytes()
+          def sha(x): return hashlib.sha1(b'blob '+str(len(x)).encode()+b'\0'+x).hexdigest()
+          expected = sys.argv[1]
+          if sha(b) != expected:
+              # Cloudflare Web Analytics can append a beacon script at delivery time.
+              pattern = rb'<script\b[^>]*\bsrc=["\x27]https://static\.cloudflareinsights\.com/beacon\.min\.js[^"\x27]*["\x27][^>]*>\s*</script>'
+              variants = [b]
+              for match in re.finditer(pattern,b,re.I):
+                  variants.extend([b[:match.start()]+b[match.end():],b[:match.start()].rstrip(b'\n')+b[match.end():],b[:match.start()]+b[match.end():].lstrip(b'\n')])
+              for v in variants:
+                  for candidate in [v,v.rstrip(b'\n')+b'\n',v.rstrip(b'\n')]:
+                      if sha(candidate)==expected: p.write_bytes(candidate); sys.exit(0)
+              print("HTML recebido não corresponde à versão final após normalização do beacon.")
+          PY
+            fi
             actual=$(git hash-object /tmp/glamora-download)
             if [ "$actual" != "$expected" ]; then echo "Hash divergente: $path ($actual)"; exit 1; fi
             mkdir -p "$(dirname "$path")"
